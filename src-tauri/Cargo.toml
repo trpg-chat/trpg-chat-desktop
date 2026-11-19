@@ -1,6 +1,6 @@
 [package]
 name = "trpg-chat-desktop"
-version = "0.1.0"
+version = "0.2.0"
 description = "TRPG Chat desktop client"
 edition = "2021"
 
