@@ -4,11 +4,13 @@
 
 ## 使用
 
-1. 从 [GitHub Releases](https://github.com/guyuemochen/trpg-chat-desktop/releases) 下载适用于本机的构建，解压后打开 `TRPG Chat.app`。
+1. 从[公开下载仓](https://github.com/trpg-chat/trpg-chat-downloads/releases)下载适用于本机的安装包。macOS 解压后打开 `TRPG Chat.app`，Windows 运行安装程序，Linux 使用 AppImage。
 2. 在服务器设置中输入聊天网页的首页地址。本机 Compose 默认使用 `http://localhost:4173`，远程部署填写其 HTTPS 地址。
 3. 连接成功后，在聊天窗口登录。桌面端会记住服务器地址，并在下一次启动时检查连接。可以从「营火」菜单重新打开服务器设置或重新加载聊天页面。
 
-首个预发行版提供 Apple Silicon macOS 构建，使用本地临时签名，尚未经过 Apple 公证。macOS 可能会阻止启动从浏览器下载的预发行版。
+桌面端启动时会检查新版，也可从「营火 → 检查更新」手动检查。确认后应用会下载并验证签名，再安装和重启。旧版客户端需先手动安装带更新功能的版本。
+
+公开构建支持 Apple Silicon Mac、Windows x64 和 Linux x64。macOS 构建使用本地临时签名，尚未经过 Apple 公证。macOS 可能会阻止启动从浏览器下载的安装包。
 
 ## 开发与构建
 
@@ -27,3 +29,5 @@ npm run tauri build -- --bundles app -- --locked
 ```
 
 产物位于 `src-tauri/target/release/bundle/macos/`。本地设置页控制服务器地址，聊天窗口仅允许在配置的站点来源内导航。桌面配置只保存站点地址，登录会话由 WebView 使用站点的 Cookie 管理。
+
+公开发布由部署仓的桌面工作流构建并签名。公开下载仓的 `latest.json` 列出三个平台的签名和版本化地址。只有部署仓的 `desktop-release` 环境需要更新签名私钥和发布凭据。

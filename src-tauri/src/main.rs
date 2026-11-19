@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod server;
+mod updates;
 
 use server::{ServerSettings, SettingsStore};
 use std::sync::{Arc, RwLock};
@@ -75,7 +76,10 @@ fn open_chat(app: &AppHandle, origin: &ChatOrigin, url: Url) -> Result<(), Strin
 
 fn run() -> tauri::Result<()> {
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(ChatOrigin::default())
+        .manage(updates::UpdateCheck::default())
         .setup(|app| {
             let settings_item =
                 MenuItem::with_id(app, "server-settings", "服务器设置…", true, None::<&str>)?;
@@ -86,11 +90,13 @@ fn run() -> tauri::Result<()> {
                 true,
                 Some("CmdOrCtrl+R"),
             )?;
+            let check_updates =
+                MenuItem::with_id(app, "check-updates", "检查更新…", true, None::<&str>)?;
             let quit = PredefinedMenuItem::quit(app, Some("退出营火"))?;
             let menu = MenuBuilder::new(app)
                 .item(
                     &SubmenuBuilder::new(app, "营火")
-                        .items(&[&settings_item, &reload, &quit])
+                        .items(&[&settings_item, &reload, &check_updates, &quit])
                         .build()?,
                 )
                 .item(
@@ -114,10 +120,12 @@ fn run() -> tauri::Result<()> {
                 .on_navigation(server::is_settings_page)
                 .on_new_window(|_, _| NewWindowResponse::Deny)
                 .build()?;
+            updates::check(app.handle(), false);
             Ok(())
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
             "server-settings" => show_settings(app),
+            "check-updates" => updates::check(app, true),
             "reload-chat" => {
                 if let Some(chat) = app.get_webview_window(CHAT) {
                     let _ = chat.reload();
