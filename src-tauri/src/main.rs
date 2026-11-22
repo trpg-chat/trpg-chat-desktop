@@ -3,7 +3,7 @@
 mod server;
 mod updates;
 
-use server::{ServerSettings, SettingsStore};
+use server::SettingsStore;
 use std::sync::{Arc, RwLock};
 use tauri::{
     menu::{MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder},
@@ -18,7 +18,7 @@ const CHAT: &str = "chat";
 struct ChatOrigin(Arc<RwLock<Option<Url>>>);
 
 #[tauri::command]
-fn server_settings(window: WebviewWindow, app: AppHandle) -> Result<ServerSettings, String> {
+fn server_settings(window: WebviewWindow, app: AppHandle) -> Result<String, String> {
     if window.label() != SETTINGS {
         return Err("此操作仅在服务器设置窗口可用。".into());
     }
@@ -31,6 +31,7 @@ async fn connect(
     app: AppHandle,
     origin: State<'_, ChatOrigin>,
     address: String,
+    remember: bool,
 ) -> Result<(), String> {
     if window.label() != SETTINGS {
         return Err("此操作仅在服务器设置窗口可用。".into());
@@ -38,7 +39,9 @@ async fn connect(
 
     let url = server::server_url(&address)?;
     server::verify_available(&url).await?;
-    SettingsStore::new(&app)?.save(&url)?;
+    if remember {
+        SettingsStore::new(&app)?.save(&url)?;
+    }
     open_chat(&app, &origin, url)?;
     window.hide().map_err(|_| "无法隐藏设置窗口。".into())
 }
