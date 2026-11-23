@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod chat_window;
 mod server;
 mod updates;
 
@@ -8,7 +9,8 @@ use std::sync::{Arc, RwLock};
 use tauri::{
     menu::{MenuBuilder, MenuItem, PredefinedMenuItem, SubmenuBuilder},
     webview::{NewWindowResponse, WebviewWindowBuilder},
-    AppHandle, Manager, State, Url, WebviewUrl, WebviewWindow, WindowEvent,
+    AppHandle, LogicalPosition, Manager, State, Url, WebviewUrl, WebviewWindow, Window,
+    WindowEvent,
 };
 
 const SETTINGS: &str = "settings";
@@ -42,39 +44,31 @@ async fn connect(
     if remember {
         SettingsStore::new(&app)?.save(&url)?;
     }
-    open_chat(&app, &origin, url)?;
+    let previous = origin.0.write().unwrap().replace(url.clone());
+    if let Err(error) = chat_window::open(&app, &origin, url) {
+        *origin.0.write().unwrap() = previous;
+        eprintln!("Could not open chat window: {error}");
+        return Err("无法打开聊天窗口。请重试。".into());
+    }
     window.hide().map_err(|_| "无法隐藏设置窗口。".into())
 }
 
-fn open_chat(app: &AppHandle, origin: &ChatOrigin, url: Url) -> Result<(), String> {
-    let previous = origin.0.write().unwrap().replace(url.clone());
-
-    let opened = if let Some(window) = app.get_webview_window(CHAT) {
-        window.navigate(url).and_then(|_| window.set_focus())
-    } else {
-        let allowed = origin.0.clone();
-        WebviewWindowBuilder::new(app, CHAT, WebviewUrl::External(url))
-            .title("营火 · TRPG Chat")
-            .inner_size(1240.0, 800.0)
-            .min_inner_size(390.0, 420.0)
-            .on_navigation(move |target| {
-                allowed
-                    .read()
-                    .unwrap()
-                    .as_ref()
-                    .is_some_and(|current| server::same_origin(current, target))
-            })
-            .on_new_window(|_, _| NewWindowResponse::Deny)
-            .build()
-            .map(|_| ())
-    };
-
-    if opened.is_err() {
-        *origin.0.write().unwrap() = previous;
-        return Err("无法打开聊天窗口。请重试。".into());
+#[tauri::command]
+async fn open_menu(window: Window, id: String, x: f64, y: f64) -> Result<(), String> {
+    let item = window
+        .app_handle()
+        .menu()
+        .and_then(|menu| menu.get(id.as_str()))
+        .ok_or("找不到菜单。")?;
+    let menu = item.as_submenu().ok_or("找不到菜单。")?;
+    if id == "edit" && window.label() == CHAT {
+        if let Some(chat) = window.get_webview(chat_window::CONTENT) {
+            chat.set_focus().map_err(|e| e.to_string())?;
+        }
     }
-
-    Ok(())
+    window
+        .popup_menu_at(menu, LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())
 }
 
 fn run() -> tauri::Result<()> {
@@ -98,12 +92,12 @@ fn run() -> tauri::Result<()> {
             let quit = PredefinedMenuItem::quit(app, Some("退出营火"))?;
             let menu = MenuBuilder::new(app)
                 .item(
-                    &SubmenuBuilder::new(app, "营火")
+                    &SubmenuBuilder::with_id(app, "campfire", "营火")
                         .items(&[&settings_item, &reload, &check_updates, &quit])
                         .build()?,
                 )
                 .item(
-                    &SubmenuBuilder::new(app, "编辑")
+                    &SubmenuBuilder::with_id(app, "edit", "编辑")
                         .undo()
                         .redo()
                         .separator()
@@ -117,12 +111,14 @@ fn run() -> tauri::Result<()> {
             app.set_menu(menu)?;
             WebviewWindowBuilder::new(app, SETTINGS, WebviewUrl::App("index.html".into()))
                 .title("营火 · 服务器设置")
-                .inner_size(520.0, 410.0)
-                .min_inner_size(400.0, 380.0)
+                .decorations(false)
+                .inner_size(520.0, 450.0)
+                .min_inner_size(400.0, 420.0)
                 .center()
-                .on_navigation(server::is_settings_page)
+                .on_navigation(server::is_local_page)
                 .on_new_window(|_, _| NewWindowResponse::Deny)
-                .build()?;
+                .build()?
+                .hide_menu()?;
             updates::check(app.handle(), false);
             Ok(())
         })
@@ -130,7 +126,7 @@ fn run() -> tauri::Result<()> {
             "server-settings" => show_settings(app),
             "check-updates" => updates::check(app, true),
             "reload-chat" => {
-                if let Some(chat) = app.get_webview_window(CHAT) {
+                if let Some(chat) = app.get_webview(chat_window::CONTENT) {
                     let _ = chat.reload();
                 }
             }
@@ -138,7 +134,7 @@ fn run() -> tauri::Result<()> {
         })
         .on_window_event(|window, event| match (window.label(), event) {
             (SETTINGS, WindowEvent::CloseRequested { api, .. })
-                if window.app_handle().get_webview_window(CHAT).is_some() =>
+                if window.get_window(CHAT).is_some() =>
             {
                 api.prevent_close();
                 let _ = window.hide();
@@ -146,7 +142,11 @@ fn run() -> tauri::Result<()> {
             (CHAT, WindowEvent::Destroyed) => show_settings(window.app_handle()),
             _ => {}
         })
-        .invoke_handler(tauri::generate_handler![server_settings, connect])
+        .invoke_handler(tauri::generate_handler![
+            server_settings,
+            connect,
+            open_menu
+        ])
         .build(tauri::generate_context!())?;
 
     app.run(|_, _| {});
@@ -156,6 +156,7 @@ fn run() -> tauri::Result<()> {
 fn show_settings(app: &AppHandle) {
     if let Some(settings) = app.get_webview_window(SETTINGS) {
         let _ = settings.show();
+        let _ = settings.unminimize();
         let _ = settings.set_focus();
     }
 }

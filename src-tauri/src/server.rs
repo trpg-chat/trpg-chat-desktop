@@ -63,7 +63,7 @@ pub fn same_origin(current: &Url, target: &Url) -> bool {
         && target.password().is_none()
 }
 
-pub fn is_settings_page(target: &Url) -> bool {
+pub fn is_local_page(target: &Url) -> bool {
     matches!(
         (target.scheme(), target.host_str()),
         ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
@@ -147,8 +147,8 @@ mod tests {
             &origin,
             &server_url("https://localhost:4173").unwrap()
         ));
-        assert!(!is_settings_page(&origin));
-        assert!(is_settings_page(
+        assert!(!is_local_page(&origin));
+        assert!(is_local_page(
             &Url::parse("tauri://localhost/index.html").unwrap()
         ));
     }

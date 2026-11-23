@@ -17,8 +17,10 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.settings-content { flex: 1; min-height: 0; overflow: auto; display: flex; padding: 24px; }
 main {
+  margin: auto;
   width: min(100%, 420px);
   background: var(--background);
   border: 1px solid var(--border);
@@ -43,7 +45,7 @@ h1 { font-size: 24px; line-height: 1.25; }
 header p, .hint { font-size: 13px; color: var(--muted-foreground); margin-top: 4px; }
 form { display: grid; gap: 8px; }
 label { font-size: 13px; font-weight: 650; }
-input, button { font: inherit; }
+input, form button { font: inherit; }
 input {
   min-width: 0;
   min-height: 44px;
@@ -54,7 +56,7 @@ input {
   background: var(--background);
 }
 input::placeholder { color: var(--muted-foreground); opacity: 1; }
-button {
+form button {
   justify-self: end;
   min-height: 42px;
   margin-top: 9px;
@@ -66,8 +68,8 @@ button {
   font-weight: 650;
   cursor: pointer;
 }
-button:hover:not(:disabled) { background: var(--primary-hover); }
-button:disabled { cursor: wait; opacity: .65; }
+form button:hover:not(:disabled) { background: var(--primary-hover); }
+form button:disabled { cursor: wait; opacity: .65; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
 .error {
   padding: 8px 11px;

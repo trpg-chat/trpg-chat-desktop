@@ -1,6 +1,6 @@
 const form = document.querySelector('form');
 const address = document.querySelector('#address');
-const button = document.querySelector('button');
+const button = form.querySelector('button[type="submit"]');
 const error = document.querySelector('.error');
 const invoke = window.__TAURI__.core.invoke;
 
