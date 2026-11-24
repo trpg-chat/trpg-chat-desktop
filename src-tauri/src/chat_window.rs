@@ -1,10 +1,13 @@
 use crate::{server, ChatOrigin, CHAT};
 use tauri::{
-    webview::{NewWindowResponse, WebviewBuilder, WebviewWindowBuilder},
-    AppHandle, LogicalPosition, LogicalSize, Manager, Rect, Url, WebviewUrl, WebviewWindow,
+    webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder, WebviewWindowBuilder},
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Rect, Url, WebviewUrl,
+    WebviewWindow,
 };
 
 pub const CONTENT: &str = "chat-content";
+const DEFAULT_TITLE: &str = "营火 · TRPG Chat";
+const CAPTION_EVENT: &str = "chat-caption";
 // Logical pixels, shared with the height of .titlebar in titlebar.css.
 const TITLEBAR_HEIGHT: f64 = 40.0;
 
@@ -12,6 +15,27 @@ fn content_bounds(size: LogicalSize<f64>) -> Rect {
     Rect {
         position: LogicalPosition::new(0.0, TITLEBAR_HEIGHT).into(),
         size: LogicalSize::new(size.width, (size.height - TITLEBAR_HEIGHT).max(1.0)).into(),
+    }
+}
+
+fn chat_title(document_title: &str) -> String {
+    // A webview may supply the site's address while a document is loading.
+    let Some(context) = document_title.strip_suffix(" · TRPG Chat") else {
+        return DEFAULT_TITLE.into();
+    };
+    let context: String = context
+        .trim()
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(c, '\u{061c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        })
+        .take(160)
+        .collect();
+    if context.is_empty() {
+        DEFAULT_TITLE.into()
+    } else {
+        format!("{context} · TRPG Chat")
     }
 }
 
@@ -26,11 +50,18 @@ pub fn open(app: &AppHandle, origin: &ChatOrigin, url: Url) -> tauri::Result<()>
     }
 
     let shell = WebviewWindowBuilder::new(app, CHAT, WebviewUrl::App("chat.html".into()))
-        .title("营火 · TRPG Chat")
+        .title(DEFAULT_TITLE)
         .decorations(false)
         .inner_size(1240.0, 800.0 + TITLEBAR_HEIGHT)
         .min_inner_size(390.0, 420.0 + TITLEBAR_HEIGHT)
         .visible(false)
+        .on_page_load(|shell, page| {
+            if page.event() == PageLoadEvent::Finished {
+                if let Ok(title) = shell.title() {
+                    let _ = shell.emit_to(EventTarget::webview(CHAT), CAPTION_EVENT, title);
+                }
+            }
+        })
         .on_navigation(server::is_local_page)
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .build()?;
@@ -46,6 +77,11 @@ fn attach_content(shell: &WebviewWindow, origin: &ChatOrigin, url: Url) -> tauri
     shell.hide_menu()?;
     let allowed = origin.0.clone();
     let builder = WebviewBuilder::new(CONTENT, WebviewUrl::External(url))
+        .on_document_title_changed(|content, title| {
+            let title = chat_title(&title);
+            let _ = content.window().set_title(&title);
+            let _ = content.emit_to(EventTarget::webview(CHAT), CAPTION_EVENT, title);
+        })
         .on_navigation(move |target| {
             allowed
                 .read()
@@ -92,4 +128,26 @@ fn attach_content(shell: &WebviewWindow, origin: &ChatOrigin, url: Url) -> tauri
     shell.show()?;
     let _ = chat.set_focus();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn captions_follow_chat_context_and_fall_back_during_navigation() {
+        let room = "旧灯塔 · 雾港调查团 · TRPG Chat";
+        assert_eq!(chat_title(room), room);
+        assert_eq!(chat_title("https://chat.example.test/"), DEFAULT_TITLE);
+        assert_eq!(chat_title(" · TRPG Chat"), DEFAULT_TITLE);
+        assert_eq!(chat_title("旧\n灯塔 · TRPG Chat"), "旧灯塔 · TRPG Chat");
+        assert_eq!(
+            chat_title("旧\u{202e}灯\u{2066}塔\u{200f} · TRPG Chat"),
+            "旧灯塔 · TRPG Chat"
+        );
+        assert_eq!(
+            chat_title(&format!("{} · TRPG Chat", "灯".repeat(300))),
+            format!("{} · TRPG Chat", "灯".repeat(160))
+        );
+    }
 }

@@ -11,16 +11,17 @@ function showError(message) {
 
 async function connect(remember) {
   button.disabled = true;
-  address.disabled = true;
+  address.readOnly = true;
   button.textContent = '正在连接…';
   error.hidden = true;
   try {
     await invoke('connect', { address: address.value.trim(), remember });
   } catch (problem) {
     showError(typeof problem === 'string' ? problem : '连接失败，请重试。');
+    if (remember) address.focus();
   } finally {
     button.disabled = false;
-    address.disabled = false;
+    address.readOnly = false;
     button.textContent = '连接服务器';
   }
 }
