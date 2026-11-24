@@ -1,40 +1,35 @@
 use reqwest::{header::CONTENT_TYPE, redirect::Policy, Client, StatusCode};
-use serde::Serialize;
 use std::{fs, path::PathBuf, time::Duration};
 use tauri::{AppHandle, Manager, Url};
 
-const DEFAULT_URL: &str = "http://localhost:4173";
-
-#[derive(Serialize)]
-pub struct ServerSettings {
-    address: String,
-    saved: bool,
-}
+const LOCAL_URL: &str = "http://localhost:4173";
+const DEPLOYED_URL: &str = "https://trpg-chat.guyuemochen.tech";
 
 pub struct SettingsStore(PathBuf);
 
 impl SettingsStore {
     pub fn new(app: &AppHandle) -> Result<Self, String> {
+        let filename = if tauri::is_dev() {
+            "server-url-dev.txt"
+        } else {
+            "server-url.txt"
+        };
         app.path()
             .app_config_dir()
-            .map(|dir| Self(dir.join("server-url.txt")))
+            .map(|dir| Self(dir.join(filename)))
             .map_err(|_| "无法访问桌面端配置目录。".into())
     }
 
-    pub fn load(&self) -> ServerSettings {
-        match fs::read_to_string(&self.0)
+    pub fn load(&self) -> String {
+        let default_url = if tauri::is_dev() {
+            LOCAL_URL
+        } else {
+            DEPLOYED_URL
+        };
+        fs::read_to_string(&self.0)
             .ok()
             .and_then(|value| server_url(&value).ok())
-        {
-            Some(url) => ServerSettings {
-                address: url.to_string(),
-                saved: true,
-            },
-            None => ServerSettings {
-                address: DEFAULT_URL.into(),
-                saved: false,
-            },
-        }
+            .map_or_else(|| default_url.into(), |url| url.to_string())
     }
 
     pub fn save(&self, url: &Url) -> Result<(), String> {
@@ -68,7 +63,7 @@ pub fn same_origin(current: &Url, target: &Url) -> bool {
         && target.password().is_none()
 }
 
-pub fn is_settings_page(target: &Url) -> bool {
+pub fn is_local_page(target: &Url) -> bool {
     matches!(
         (target.scheme(), target.host_str()),
         ("tauri", Some("localhost")) | ("http" | "https", Some("tauri.localhost"))
@@ -139,7 +134,7 @@ mod tests {
 
     #[test]
     fn isolates_chat_origin_from_other_sites_and_ports() {
-        let origin = server_url(DEFAULT_URL).unwrap();
+        let origin = server_url(LOCAL_URL).unwrap();
         assert!(same_origin(
             &origin,
             &origin.join("/?server=2&channel=5").unwrap()
@@ -152,8 +147,8 @@ mod tests {
             &origin,
             &server_url("https://localhost:4173").unwrap()
         ));
-        assert!(!is_settings_page(&origin));
-        assert!(is_settings_page(
+        assert!(!is_local_page(&origin));
+        assert!(is_local_page(
             &Url::parse("tauri://localhost/index.html").unwrap()
         ));
     }

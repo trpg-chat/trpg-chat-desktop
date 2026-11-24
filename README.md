@@ -5,8 +5,8 @@
 ## 使用
 
 1. 从[公开下载仓](https://github.com/trpg-chat/trpg-chat-downloads/releases)下载适用于本机的安装包。macOS 解压后打开 `TRPG Chat.app`，Windows 运行安装程序，Linux 使用 AppImage。
-2. 在服务器设置中输入聊天网页的首页地址。本机 Compose 默认使用 `http://localhost:4173`，远程部署填写其 HTTPS 地址。
-3. 连接成功后，在聊天窗口登录。桌面端会记住服务器地址，并在下一次启动时检查连接。可以从「营火」菜单重新打开服务器设置或重新加载聊天页面。
+2. 正式版启动时自动连接 `https://trpg-chat.guyuemochen.tech`。连接失败时，可在服务器设置中重试或输入其他部署的聊天首页地址。
+3. 连接成功后，在聊天窗口登录。手动连接的地址会用于下次启动。窗口左上角的「营火」菜单可以打开服务器设置或重新加载聊天。右上角的三个按钮依次用于最小化、最大化或还原、关闭当前窗口。关闭聊天窗口后会回到服务器设置。
 
 桌面端启动时会检查新版，也可从「营火 → 检查更新」手动检查。确认后应用会下载并验证签名，再安装和重启。旧版客户端需先手动安装带更新功能的版本。
 
@@ -14,7 +14,7 @@
 
 ## 开发与构建
 
-安装 Node.js、Rust 和当前平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。使用一个运行中的聊天站点进行联调。
+安装 Node.js、Rust 和当前平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。`npm run dev` 默认自动连接本机 Compose 的聊天端 `http://localhost:4173`。开发版手动保存的服务器地址与正式版分开保存。
 
 ```sh
 npm ci
