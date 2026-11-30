@@ -1,6 +1,6 @@
 # TRPG Chat 桌面端
 
-营火桌面端使用 Tauri 2。桌面窗口加载指定服务器上的 React 聊天页面，因此使用同一套账户、频道、消息和 WebSocket 接口。应用启动前需要有一个运行中的 [TRPG Chat 部署](https://github.com/guyuemochen/trpg-chat-deploy)。
+营火桌面端使用 Tauri 2，在独立窗口中加载指定服务器上的团录聊天页面。账户、频道与消息由所连接的站点提供。只需一个可访问的团录聊天站点，即可开发和试用桌面客户端。
 
 ## 使用
 
@@ -14,7 +14,7 @@
 
 ## 开发与构建
 
-安装 Node.js、Rust 和当前平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。`npm run dev` 默认自动连接本机 Compose 的聊天端 `http://localhost:4173`。开发版手动保存的服务器地址与正式版分开保存。
+安装 Node.js 22、Rust 和当前平台的 [Tauri 系统依赖](https://v2.tauri.app/start/prerequisites/)。`npm run dev` 默认自动连接本机 Compose 的聊天端 `http://localhost:4173`。开发版手动保存的服务器地址与正式版分开保存。
 
 ```sh
 npm ci
@@ -22,12 +22,24 @@ npm run dev
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 ```
 
+可在服务器设置中填入已有聊天站点的首页地址。只检查窗口、连接设置和 URL 校验时，可以直接运行本地单元测试。
+
+构建本机可执行文件，可跳过安装包生成：
+
+```sh
+npm run tauri -- build --no-bundle -- --locked
+```
+
 在 macOS 上构建应用包：
 
 ```sh
-npm run tauri build -- --bundles app -- --locked
+npm run tauri -- build --bundles app -- --locked
 ```
 
 产物位于 `src-tauri/target/release/bundle/macos/`。本地设置页控制服务器地址，聊天窗口仅允许在配置的站点来源内导航。桌面配置只保存站点地址，登录会话由 WebView 使用站点的 Cookie 管理。
 
-公开发布由部署仓的桌面工作流构建并签名。公开下载仓的 `latest.json` 列出三个平台的签名和版本化地址。只有部署仓的 `desktop-release` 环境需要更新签名私钥和发布凭据。
+官方更新源与验签公钥配置在 `src-tauri/tauri.conf.json`。本地构建使用公开配置即可。若分发自定义版本，请设置自己的应用标识、更新源和验签公钥，并通过自己的发布环境管理更新签名私钥。
+
+## 许可证
+
+桌面客户端源码、构建配置和文档采用 Apache License 2.0，见 [LICENSE](LICENSE)。团录名称、标志和应用图标的使用权单独保留。第三方依赖各自适用其许可证。
